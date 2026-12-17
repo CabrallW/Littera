@@ -6,6 +6,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { Profile } from '../lib/types';
 import * as Font from 'expo-font';
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { ThemeProvider } from '../lib/ThemeContext';
 
 export default function RootLayout() {
   const [loading, setLoading] = useState(true);
@@ -125,5 +126,9 @@ export default function RootLayout() {
     );
   }
 
-  return <Slot />;
+  return (
+    <ThemeProvider>
+      <Slot />
+    </ThemeProvider>
+  );
 }

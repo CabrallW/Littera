@@ -17,6 +17,7 @@ export type Profile = {
   id: string;
   nome: string;
   email: string | null;
+  avatar_url?: string | null;
   // tipo não é coluna de profiles — vem de um join/lookup em user_roles
   tipo?: TipoUsuario;
   serie: SerieCurso | null;
