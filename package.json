@@ -16,6 +16,7 @@
     "expo-document-picker": "~56.0.4",
     "expo-file-system": "~56.0.8",
     "expo-font": "~56.0.5",
+    "expo-image-picker": "~56.0.25",
     "expo-linking": "~56.0.13",
     "expo-router": "~56.2.8",
     "expo-status-bar": "~56.0.4",

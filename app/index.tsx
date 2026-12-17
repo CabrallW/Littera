@@ -4,6 +4,7 @@ import {
   StyleSheet, SafeAreaView, StatusBar,
   ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons'; // Importação dos ícones profissionais
 import { supabase } from '../lib/supabase';
 
@@ -42,7 +43,11 @@ export default function LoginScreen() {
     });
 
     if (error) {
-      setErro('E-mail ou senha incorretos.');
+      if (error.message.toLowerCase().includes('email not confirmed')) {
+        setErro('Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.');
+      } else {
+        setErro('E-mail ou senha incorretos.');
+      }
     }
 
     loading && setLoading(false); // Tratamento simples para evitar vazamento de estado
@@ -136,6 +141,16 @@ export default function LoginScreen() {
             )}
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.linkCadastro}
+            onPress={() => router.push('/cadastro')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.linkCadastroTexto}>
+              Não tem conta? <Text style={styles.linkCadastroDestaque}>Cadastre-se</Text>
+            </Text>
+          </TouchableOpacity>
+
         </View>
 
         <Text style={styles.rodape}>
@@ -186,5 +201,8 @@ const styles = StyleSheet.create({
   },
   botaoDisabled: { opacity: 0.7 },
   botaoTexto: { color: COLORS.white, fontSize: 16, fontWeight: '700' },
+  linkCadastro: { alignItems: 'center', marginTop: 16 },
+  linkCadastroTexto: { fontSize: 14, color: COLORS.textSecondary },
+  linkCadastroDestaque: { color: COLORS.primary, fontWeight: '700' },
   rodape: { textAlign: 'center', color: '#93C5FD', fontSize: 12, marginTop: 24 },
 });

@@ -61,11 +61,24 @@ export default function RootLayout() {
   useEffect(() => {
     if (loading) return;
 
-    const emRotaPublica = segments[0] === undefined || segments[0] === 'index';
+    const rota = segments[0] as string | undefined;
+    const emRotaPublica = rota === undefined || rota === 'index' || rota === 'cadastro';
+    const emAguardando = rota === 'aguardando-aprovacao';
 
-    if (!profile && !emRotaPublica) {
-      router.replace('/');
-    } else if (profile && emRotaPublica) {
+    // Sem login: só login e cadastro
+    if (!profile) {
+      if (!emRotaPublica) router.replace('/');
+      return;
+    }
+
+    // Bibliotecário pendente (ou rejeitado): só a tela de espera
+    if (profile.status && profile.status !== 'ativo') {
+      if (!emAguardando) router.replace('/aguardando-aprovacao');
+      return;
+    }
+
+    // Conta ativa: sai das telas públicas / de espera e vai para a área certa
+    if (emRotaPublica || emAguardando) {
       if (profile.tipo === 'aluno') {
         router.replace('/(aluno)/catalogo');
       } else if (profile.tipo === 'bibliotecario') {

@@ -1,11 +1,17 @@
 // ─── Tipos baseados nas tabelas reais do Supabase ─────────────────────────────
 // (nomes de coluna conferidos direto no schema — profiles usa `criado_em`,
-// não `created_at`; `matricula` não existe na tabela e foi removida daqui)
+// não `created_at`)
 
 export type TipoUsuario = 'aluno' | 'bibliotecario';
 
 export type SerieCurso = '1' | '2' | '3';
 export type CursoTecnico = 'Logística' | 'Mecânica' | 'Mecatrônica' | 'Eletrotécnica';
+
+export type StatusPerfil = 'ativo' | 'pendente' | 'rejeitado';
+
+// Tabelas de apoio usadas na tela de cadastro
+export type Serie = { id: number; nome: string };
+export type Curso = { id: number; nome: string };
 
 export type Profile = {
   id: string;
@@ -16,6 +22,13 @@ export type Profile = {
   serie: SerieCurso | null;
   curso: CursoTecnico | null;
   criado_em: string;
+  // Cadastro (alunos têm matrícula; bibliotecários não)
+  matricula?: string | null;
+  serie_id?: number | null;
+  curso_id?: number | null;
+  // 'pendente' = bibliotecário aguardando aprovação
+  status?: StatusPerfil;
+  funcao_solicitada?: TipoUsuario;
 };
 
 export type Livro = {

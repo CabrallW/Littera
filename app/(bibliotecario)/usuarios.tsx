@@ -56,6 +56,7 @@ const AlunoCard = ({ aluno, onPress }: AlunoCardProps) => {
         <View style={styles.cardInfo}>
           <Text style={styles.cardTitle} numberOfLines={1}>{aluno.nome}</Text>
           <Text style={styles.cardSubtitle} numberOfLines={1}>
+            {aluno.matricula ? `Mat. ${aluno.matricula} · ` : ''}
             {aluno.serie && aluno.curso ? `${aluno.serie}º ${aluno.curso}` : 'Turma não definida'}
           </Text>
         </View>
@@ -87,10 +88,121 @@ export default function UsuariosScreen() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState<FiltroTipo>('Todos');
+  const [solicitacoes, setSolicitacoes] = useState<Profile[]>([]);
+  const [confirmando, setConfirmando] = useState<{ id: string; aprovar: boolean } | null>(null);
+  const [processando, setProcessando] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchAlunos();
+    atualizar();
   }, []);
+
+  function atualizar() {
+    fetchAlunos();
+    fetchSolicitacoes();
+  }
+
+  // Bibliotecários que se cadastraram e aguardam aprovação
+  async function fetchSolicitacoes() {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('status', 'pendente')
+      .eq('funcao_solicitada', 'bibliotecario')
+      .order('criado_em', { ascending: true });
+
+    if (error) {
+      console.error('Erro ao buscar solicitações:', error);
+      return;
+    }
+    setSolicitacoes(data || []);
+  }
+
+  async function decidir(id: string, aprovar: boolean) {
+    setProcessando(id);
+    const { error } = await supabase.rpc('decidir_bibliotecario', {
+      p_usuario_id: id,
+      p_aprovar: aprovar,
+    });
+    setProcessando(null);
+    setConfirmando(null);
+
+    if (error) {
+      console.error('Erro ao decidir solicitação:', error);
+      return;
+    }
+    setSolicitacoes((prev) => prev.filter((s) => s.id !== id));
+  }
+
+  function renderSolicitacoes() {
+    if (solicitacoes.length === 0) return null;
+
+    return (
+      <View style={styles.solicBox}>
+        <View style={styles.solicHeader}>
+          <Feather name="user-check" size={16} color={COLORS.primary} />
+          <Text style={styles.solicTitulo}>
+            Solicitações de bibliotecário ({solicitacoes.length})
+          </Text>
+        </View>
+
+        {solicitacoes.map((s) => {
+          const emConfirmacao = confirmando?.id === s.id;
+          const ocupado = processando === s.id;
+          const aprovando = confirmando?.aprovar ?? false;
+
+          return (
+            <View key={s.id} style={styles.solicCard}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{s.nome}</Text>
+              <Text style={styles.cardSubtitle} numberOfLines={1}>{s.email}</Text>
+
+              {emConfirmacao ? (
+                <View style={styles.solicAcoes}>
+                  <Text style={styles.solicConfirma}>
+                    {aprovando ? 'Aprovar como bibliotecário?' : 'Rejeitar solicitação?'}
+                  </Text>
+                  <View style={styles.solicBotoes}>
+                    <TouchableOpacity
+                      style={[styles.btnSolic, { backgroundColor: aprovando ? COLORS.secondary : COLORS.error }]}
+                      onPress={() => decidir(s.id, aprovando)}
+                      disabled={ocupado}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.btnSolicTexto}>{ocupado ? '...' : 'Confirmar'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.btnSolic, styles.btnSolicNeutro]}
+                      onPress={() => setConfirmando(null)}
+                      disabled={ocupado}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.btnSolicTexto, { color: COLORS.onSurfaceVariant }]}>Cancelar</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.solicBotoes}>
+                  <TouchableOpacity
+                    style={[styles.btnSolic, { backgroundColor: COLORS.secondary }]}
+                    onPress={() => setConfirmando({ id: s.id, aprovar: true })}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.btnSolicTexto}>Aprovar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.btnSolic, styles.btnSolicContorno]}
+                    onPress={() => setConfirmando({ id: s.id, aprovar: false })}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.btnSolicTexto, { color: COLORS.error }]}>Rejeitar</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
 
   async function fetchAlunos() {
   setLoading(true);
@@ -114,6 +226,7 @@ export default function UsuariosScreen() {
       .from('profiles')
       .select('*')
       .in('id', idsAlunos)
+      .eq('funcao_solicitada', 'aluno')
       .order('nome', { ascending: true });
 
     if (perfisError) throw perfisError;
@@ -157,7 +270,8 @@ export default function UsuariosScreen() {
       const termo = search.toLowerCase();
       const matchesSearch =
         aluno.nome.toLowerCase().includes(termo) ||
-        (aluno.curso || '').toLowerCase().includes(termo);
+        (aluno.curso || '').toLowerCase().includes(termo) ||
+        (aluno.matricula || '').includes(termo);
       const matchesFilter =
         activeFilter === 'Todos' ||
         (activeFilter === 'Pendentes' && aluno.pendente) ||
@@ -187,7 +301,7 @@ export default function UsuariosScreen() {
           <Feather name="search" size={18} color={COLORS.outline} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Nome ou curso..."
+            placeholder="Nome, curso ou matrícula..."
             placeholderTextColor={COLORS.outline}
             value={search}
             onChangeText={setSearch}
@@ -215,7 +329,8 @@ export default function UsuariosScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshing={loading}
-        onRefresh={fetchAlunos}
+        onRefresh={atualizar}
+        ListHeaderComponent={renderSolicitacoes()}
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
@@ -312,6 +427,29 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusText: { fontSize: 11, fontWeight: '700' },
+  solicBox: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  solicHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  solicTitulo: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  solicCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+  },
+  solicAcoes: { marginTop: 10 },
+  solicConfirma: { fontSize: 13, fontWeight: '600', color: COLORS.onSurface, marginBottom: 8 },
+  solicBotoes: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  btnSolic: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  btnSolicTexto: { fontSize: 13, fontWeight: '700', color: COLORS.onPrimary },
+  btnSolicNeutro: { backgroundColor: COLORS.surfaceVariant },
+  btnSolicContorno: { borderWidth: 1, borderColor: COLORS.error, backgroundColor: COLORS.surface },
   emptyState: { alignItems: 'center', justifyContent: 'center', marginTop: 80, opacity: 0.6 },
   emptyText: { fontSize: 16, color: COLORS.onSurfaceVariant, marginTop: 12 },
 });
